@@ -290,7 +290,7 @@ export default function Home() {
     </a>
 
     <a
-      href="/Kara_Townsend_Cybersecurity_Resume.pdf"
+      href="/Townsend_Kara_cv_01.pdf"
       target="_blank"
       rel="noreferrer"
       className="rounded-full border border-[#9C7730] px-5 py-3 font-semibold text-[#E0C26B] transition hover:border-[#E0C26B] hover:bg-[#1A1E22]"
