@@ -200,7 +200,7 @@ export const catalog: CatalogProduct[] = [
     "id": "CM-001",
     "brand": "Central Machinery",
     "name": "5-speed benchtop drill press with work light",
-    "model": null,
+    "model": "60238",
     "priceCents": 6500,
     "unitSkus": [
       "CM-001"
@@ -241,7 +241,7 @@ export const catalog: CatalogProduct[] = [
     "id": "KOB-002",
     "brand": "Kobalt",
     "name": "24V MAX 7¼-in brushless cordless circular saw",
-    "model": null,
+    "model": "KXCS 124B-03",
     "priceCents": 8500,
     "unitSkus": [
       "KOB-002"
@@ -269,7 +269,7 @@ export const catalog: CatalogProduct[] = [
     "id": "SKL-002",
     "brand": "SKIL",
     "name": "20V 6½-in cordless circular saw",
-    "model": null,
+    "model": "CR540601",
     "priceCents": 4500,
     "unitSkus": [
       "SKL-002"
