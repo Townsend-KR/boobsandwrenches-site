@@ -89,9 +89,9 @@ export default function RootLayout({
 
               <Link
                 href="/tools-for-sale"
-                className="text-[#A1A1AA] transition hover:text-[#E0C26B]"
+                className="rounded-md bg-[#991B1B] px-3 py-1 text-white transition hover:bg-[#B91C1C] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E0C26B]"
               >
-                Tools
+                Shop Tools
               </Link>
               <Link
                 href="/notes"

@@ -187,34 +187,30 @@ export const sitePages: SitePage[] = [
 {
   slug: "tools-for-sale",
   title: "Tools for Sale",
-  eyebrow: "USED | USEFUL | AS-IS | AVAILABLE",
+  eyebrow: "THE GREAT BISCUIT BAILOUT",
   intro:
-    "Most tools have a tool-only option or a tool, battery, and charger set. Used tools, shop extras, supplies, and equipment are available for local pickup or agreed shipping. No cart. No checkout. Just tools that need a new bench.",
+    "Buy a tool. Support a hound. Shop extras and equipment are listed for local pickup or shipping by arrangement. Availability, condition, included accessories and final total are confirmed before payment.",
   note:
-    "All items are sold as-is. Availability may change. Contact for questions and purchase. Shipping depends on the tool and destination.",
+    "Availability and final total must be confirmed before payment. Shipping depends on the tool and destination. Ask about condition and included accessories before purchase.",
   imageFolder: "/images/tools-for-sale",
   prices: [
     {
-      name: "Kobalt Reciprocating Saw RS 1824B-03",
+      name: "Kobalt 24V Reciprocating Saw",
       price:
         "Tool only: $90 | Battery and charger available for an additional $40–$85",
-      description: `Lightly used Kobalt RS 1824B-03 24V reciprocating saw. It has only been used about twice, so the motor and blade are in excellent condition.
+      description: `Lightly used Kobalt 24V reciprocating saw. Confirm the model from the product label before purchasing. It has only been used about twice, so the motor and blade are in excellent condition.
 
 Built for demolition, trimming, remodeling, and quick jobsite fixes. It cuts through wood, nails, and the mystery materials older projects tend to hide.
 
 Clean, well-kept, and ready to work. A solid option for homeowners, DIYers, or anyone who wants a dependable saw without the wear of a heavily used tool.`,
       images: [
         {
-          src: "/images/projects/tools-for-sale/kobalt_deals/recip_saw/left-brand-side.jpg",
-          alt: "Left side of the Kobalt RS 1824B-03 reciprocating saw",
+          src: "/images/projects/tools-for-sale/kobalt_deals/recip_saw/left_brand_side.jpeg",
+          alt: "Left side of the Kobalt reciprocating saw",
         },
         {
-          src: "/images/projects/tools-for-sale/kobalt_deals/recip_saw/right-side.jpg",
+          src: "/images/projects/tools-for-sale/kobalt_deals/recip_saw/right_side.jpeg",
           alt: "Right side of the Kobalt reciprocating saw",
-        },
-        {
-          src: "/images/projects/tools-for-sale/kobalt_deals/recip_saw/serial-number.jpg",
-          alt: "Serial number label on the Kobalt reciprocating saw",
         },
       ],
     },
@@ -223,9 +219,10 @@ Clean, well-kept, and ready to work. A solid option for homeowners, DIYers, or a
       price: "$50.00",
       description:
         "Selling a Hercules 20V Brushless 7-1/4 Circular Saw. Only used a few times, in great condition. Comes with the original blade and case. Local pickup preferred; shipping available at buyer's expense.",
+      images: [{ src: "/images/projects/tools-for-sale/hercules_deals/CIRCULAR SAW/SIDE_1.jpeg", alt: "Hercules circular saw, side view" }, { src: "/images/projects/tools-for-sale/hercules_deals/CIRCULAR SAW/TOP_VIEW.jpeg", alt: "Hercules circular saw, top view" }],
     },
     {
-      name: "kobalt KXRS 7 1/4 inch Circular Saw",
+      name: "Kobalt 24V 7¼-inch Circular Saw",
       price: "$70.00 for tool only, $100.00 with 4ah battery and charger",
       description:
         "Used once or twice. Condition is like new. $70 tool only or $100 with 4Ah battery and charger.",
@@ -243,18 +240,6 @@ Clean, well-kept, and ready to work. A solid option for homeowners, DIYers, or a
           alt: "Side view of Kobalt 24V Max brushless circular saw",
         },
       ],
-    },
-    {
-      name: "TOOL NAME HERE",
-      price: "PRICE HERE",
-      description:
-        "INSERT TOOL DESCRIPTION HERE. Include brand, model, condition, size, included accessories, pickup or shipping note, and any flaws.",
-    },
-    {
-      name: "TOOL NAME HERE",
-      price: "PRICE HERE",
-      description:
-        "INSERT TOOL DESCRIPTION HERE. Include brand, model, condition, size, included accessories, pickup or shipping note, and any flaws.",
     },
   ],
 },

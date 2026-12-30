@@ -18,6 +18,24 @@ export default function Home() {
       className={`${bodyFont.className} min-h-screen bg-[#050607] px-6 py-8 text-[#E5E7EB]`}
     >
       <div className="mx-auto max-w-6xl">
+        <section aria-labelledby="biscuit-bailout-title" className="mb-12 overflow-hidden rounded-2xl border-2 border-[#9C7730] bg-[#151012] shadow-[0_0_48px_rgba(153,27,27,0.22)]">
+          <div className="grid items-center md:grid-cols-[1.15fr_0.85fr]">
+            <div className="px-6 py-10 sm:px-10 md:py-16">
+              <p className="mb-4 text-xs font-bold uppercase tracking-[0.22em] text-[#E0C26B]">The Great Biscuit Bailout of 2026</p>
+              <h1 id="biscuit-bailout-title" className="text-4xl font-black leading-[1.05] text-[#F9EBD0] sm:text-5xl lg:text-6xl">
+                Too many tools.<br />Not enough biscuits.
+              </h1>
+              <p className="mt-5 text-xl font-semibold text-[#E5E7EB]">Buy a tool. Support a hound.</p>
+              <p className="mt-3 max-w-lg leading-7 text-[#D4D4D8]">Browse the tool collection. Local pickup or shipping by arrangement.</p>
+              <Link href="/tools-for-sale" className="mt-7 inline-flex min-h-14 w-full items-center justify-center gap-3 rounded-lg bg-[#B91C1C] px-6 py-4 text-center text-lg font-bold uppercase tracking-wide text-white transition hover:bg-[#DC2626] focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-[#E0C26B] sm:w-auto">
+                Shop tools for sale <span aria-hidden="true">→</span>
+              </Link>
+            </div>
+            <div className="flex justify-center border-t border-[#453132] bg-[#0D0A0B] p-4 md:border-l md:border-t-0 md:p-8">
+              <Image src="/images/biscuit-bailout.webp" alt="Illustration of Cash the basset hound with his owner in the Boobs & Wrenches workshop" width={800} height={1000} priority sizes="(max-width: 767px) 100vw, 40vw" className="h-auto max-h-[480px] w-auto max-w-full rounded-lg object-contain" />
+            </div>
+          </div>
+        </section>
         <header className="mb-20 text-center">
           <div className="mb-10 flex justify-center">
             <Image
