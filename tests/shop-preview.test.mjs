@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {catalog,allocateLine,validateCart,batteryKit,variantPrice} from "../app/shop/catalog.ts";
+import {catalog,allocateLine,validateCart,batteryKit,variantPrice,currency} from "../app/shop/catalog.ts";
 import {parseOffer,reviewOffer,isApprovalValid} from "../app/shop/offers.ts";
 test("25 physical SKUs and fixed prices; no duplicate SKU",()=>{
   const ids=catalog.flatMap(p=>p.unitSkus);
@@ -33,4 +33,15 @@ test("approval expires at exactly 24 hours and cannot be extended by repeated ap
   assert(isApprovalValid(approved,t+86399999));assert(!isApprovalValid(approved,t+86400000));
   assert.equal(reviewOffer(approved,"approve",t+1000),null);
   assert.equal(reviewOffer({status:"pending"},"deny",t).status,"denied");
+});
+
+test("integer cents render as USD, including bundle and cart totals",()=>{
+  const radio=catalog.find(p=>p.id==="FLX-004");
+  assert.equal(radio.priceCents,11000);
+  assert.equal(currency(radio.priceCents),"$110.00");
+  assert.equal(currency(batteryKit.priceCents),"$70.00");
+  assert.equal(currency(variantPrice(radio,"bundle")),"$180.00");
+  assert.equal(currency(variantPrice(radio,"standard")+batteryKit.priceCents),"$180.00");
+  assert.equal(currency(0),"$0.00");
+  assert.equal(currency(6550),"$65.50");
 });
