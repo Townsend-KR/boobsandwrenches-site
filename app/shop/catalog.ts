@@ -67,7 +67,7 @@ export const catalog: CatalogProduct[] = [
     "brand": "FLEX",
     "name": "24V 30° framing nailer",
     "model": "FX4351B-Z",
-    "priceCents": 26000,
+    "priceCents": 24900,
     "unitSkus": [
       "FLX-006"
     ],
@@ -175,7 +175,7 @@ export const catalog: CatalogProduct[] = [
     "brand": "FLEX",
     "name": "24V ½-in 2-Speed Drill Driver TURBO KIT (2×2.0Ah stacked batteries, charger, case)",
     "model": "FX1171T-2K",
-    "priceCents": 14000,
+    "priceCents": 12900,
     "unitSkus": [
       "FLX-018"
     ],
