@@ -193,7 +193,7 @@ export const catalog: CatalogProduct[] = [
       "BAU-001"
     ],
     "kind": "complete-kit",
-    "condition": "Unknown",
+    "condition": "New / unused (reported unopened)",
     "bundleEligible": false
   },
   {

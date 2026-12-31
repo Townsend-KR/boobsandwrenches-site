@@ -73,9 +73,7 @@ export default function ToolCatalog({ page }: { page: SitePage }) {
           <h1 className="mt-3 text-4xl font-bold text-[#F9EBD0] md:text-6xl">Tools for sale</h1>
           <p className="mt-3 text-xl font-semibold">Buy a tool. Support a hound.</p>
           <p className="mt-4 max-w-3xl leading-7 text-[#D4D4D8]">Choose your exact configuration and add it to your cart. Local pickup or shipping where available.</p>
-          <div className="mt-5 rounded-lg border border-amber-600/45 bg-[#2A2115] p-3 text-sm text-[#F5DEAA]">
-            <strong>Preview only:</strong> Fixed asking prices are draft, pending physical inventory and configuration verification. No payments or offers are sent.
-          </div>
+          <p className="mt-4 text-sm text-[#D4D4D8]">Online checkout coming soon.</p>
         </header>
         <section aria-label="Find tools" className="mb-5 flex flex-wrap items-center gap-3">
           <label className="min-w-0 flex-1"><span className="sr-only">Search tools</span><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search brand, tool, model or SKU" className={field}/></label>
@@ -119,7 +117,7 @@ export default function ToolCatalog({ page }: { page: SitePage }) {
           })}
         </div>
         {!filtered.length&&<p className="rounded-xl border border-[#353535] p-6 text-[#D4D4D8]">No matching tools. Try a different brand or search term.</p>}
-        <p className="mt-7 text-sm text-[#A1A1AA]">* Offers are requests, not sales. If approved, the buyer has 24 hours to pay the agreed purchase price, subject to availability and final shipping/tax calculation. Card payments will be completed on Square&apos;s hosted checkout. {page.note}</p>
+        <p className="mt-7 text-sm text-[#A1A1AA]">* Offers are requests, not sales. If approved, the buyer has 24 hours to pay the agreed purchase price, subject to availability and final shipping/tax calculation. Secure payments through PayPal will be available when checkout opens. {page.note}</p>
         <Link href="/" className="mt-6 inline-flex text-[#E0C26B] underline underline-offset-4">Back to Boobs &amp; Wrenches</Link>
       </div>
 
@@ -131,7 +129,7 @@ export default function ToolCatalog({ page }: { page: SitePage }) {
           <fieldset className="mt-4 space-y-2"><legend className="text-sm font-semibold">Delivery</legend><label className="flex items-center gap-2"><input type="radio" name="shipping" checked={shipping==="ship"} onChange={()=>setShipping("ship")}/>Ship to me</label><label className="flex items-center gap-2"><input type="radio" name="shipping" checked={shipping==="pickup"} onChange={()=>setShipping("pickup")}/>Local pickup</label></fieldset>
           {shipping==="ship"&&<label className="mt-3 block text-sm">Shipping ZIP code<input className={field+" mt-1"} maxLength={5} inputMode="numeric" autoComplete="postal-code" value={postal} onChange={e=>setPostal(e.target.value)} placeholder="12345"/></label>}
           <button type="button" className={primary+" mt-5 w-full"} disabled={busy} onClick={checkout}>Continue to secure checkout</button>
-          <p className="mt-2 text-xs text-[#A1A1AA]">Preview only. Square checkout is intentionally disabled; cart items are not reserved.</p>
+          <p className="mt-2 text-xs text-[#A1A1AA]">Online checkout is not yet open. Cart items are not reserved.</p>
         </>}
         {checkoutMessage&&<p role="status" className="mt-4 rounded-lg bg-[#282119] p-3 text-sm text-[#F5DEAA]">{checkoutMessage}</p>}
       </dialog>
@@ -149,7 +147,7 @@ export default function ToolCatalog({ page }: { page: SitePage }) {
           <div aria-hidden="true" className="hidden"><label>Leave blank<input name="website" tabIndex={-1} autoComplete="off"/></label></div>
           <p className="text-xs leading-5 text-[#A1A1AA]">Reasonable offers only. If approved, the agreed price is valid for 24 hours. No full address or card information is collected in this form.</p>
           <button type="submit" className={primary+" w-full"} disabled={busy}>Submit offer</button>
-          <p className="text-xs text-[#A1A1AA]">Preview only: submissions are not delivered.</p>
+          <p className="text-xs text-[#A1A1AA]">Offers are not yet open; submissions are not sent.</p>
           {offerMessage&&<p role="status" className="rounded-lg bg-[#282119] p-3 text-sm text-[#F5DEAA]">{offerMessage}</p>}
         </form>}
       </dialog>
