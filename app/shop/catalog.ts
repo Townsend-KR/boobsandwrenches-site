@@ -281,7 +281,7 @@ export const catalog: CatalogProduct[] = [
   }
 ];
 export const batteryKit = catalog.find(p => p.kind === "battery-kit")!;
-export const currency = (cents: number) => new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(cents);
+export const currency = (cents: number) => new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(cents / 100);
 export const variantLabel = (p: CatalogProduct, variant: Variant) =>
   variant === "bundle" ? "Tool + battery + charger" :
   p.kind === "battery-kit" ? "Battery + charger only" :
