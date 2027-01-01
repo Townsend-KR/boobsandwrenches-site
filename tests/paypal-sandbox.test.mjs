@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { quoteSandbox, sandboxAuthorized, sandboxConfig, sandboxPayPal } from "../app/shop/paypal-sandbox.ts";
+import { quoteSandbox, sandboxAuthorized, sandboxAuthorizationFailure, sandboxConfig, sandboxPayPal } from "../app/shop/paypal-sandbox.ts";
 import { POST } from "../app/api/shop/paypal/sandbox/route.ts";
 
 const runId="7ab942f0-d27f-46af-9701-a16b73ceb9bb";
@@ -73,4 +73,37 @@ test("capture checks approval, stored order reference and amount, and reconciles
   const capture=m.calls.find(c=>c.path.endsWith("/capture"));
   assert(capture.headers["PayPal-Request-Id"].length<=38);
   await assert.rejects(mock({fail:true}).client.capture(id,quote));
+});
+
+test("authorization diagnostics classify rejected access without disclosing secrets",()=>{
+  const bearer="Bearer "+baseEnv.PAYPAL_SANDBOX_TEST_KEY;
+  assert.equal(sandboxAuthorizationFailure({},bearer),"not_preview");
+  assert.equal(sandboxAuthorizationFailure({...baseEnv,PAYPAL_SANDBOX_ENABLED:"false"},bearer),"opt_in_not_true");
+  assert.equal(sandboxAuthorizationFailure({...baseEnv,PAYPAL_SANDBOX_TEST_KEY:undefined},bearer),"owner_key_missing");
+  assert.equal(sandboxAuthorizationFailure({...baseEnv,PAYPAL_SANDBOX_TEST_KEY:"weak"},bearer),"owner_key_too_short");
+  assert.equal(sandboxAuthorizationFailure(baseEnv,null),"bearer_missing");
+  assert.equal(sandboxAuthorizationFailure(baseEnv,"Bearer wrong"),"owner_key_mismatch");
+  assert.equal(sandboxAuthorizationFailure(baseEnv,bearer),null);
+});
+test("authorized check confirms local configuration without a provider request",async()=>{
+  const saved=Object.fromEntries(Object.keys(baseEnv).map(k=>[k,process.env[k]]));
+  const oldFetch=globalThis.fetch;
+  const origin="https://example-preview.vercel.app";
+  const req=()=>new Request(origin+"/api/shop/paypal/sandbox",{method:"POST",headers:{"Content-Type":"application/json",Origin:origin,Authorization:"Bearer "+baseEnv.PAYPAL_SANDBOX_TEST_KEY},body:JSON.stringify({action:"check"})});
+  try {
+    Object.assign(process.env,baseEnv);
+    globalThis.fetch=()=>{throw Error("Network must not be used for check");};
+    const r=await POST(req());
+    assert.equal(r.status,200);
+    assert.deepEqual(await r.json(),{sandbox:true,status:"READY_FOR_TEST"});
+    delete process.env.PAYPAL_SANDBOX_CLIENT_SECRET;
+    assert.equal((await POST(req())).status,502);
+    process.env.PAYPAL_SANDBOX_ENABLED="false";
+    const denied=await POST(req());
+    assert.equal(denied.status,404);
+    assert.deepEqual(await denied.json(),{error:"Not found."});
+  } finally {
+    globalThis.fetch=oldFetch;
+    for(const [k,v] of Object.entries(saved)) if(v===undefined) delete process.env[k]; else process.env[k]=v;
+  }
 });

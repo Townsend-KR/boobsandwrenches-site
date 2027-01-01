@@ -18,11 +18,19 @@ const single = (x: unknown): Json => {
   if (!Array.isArray(x) || x.length !== 1) throw Error("Unexpected purchase units or captures");
   return asRecord(x[0]);
 };
-export function sandboxAuthorized(env: NodeJS.ProcessEnv, authorization: string | null): boolean {
-  // Deny production and development, even if someone copies the sandbox secrets there.
+// Diagnostic categories contain no environment values, hashes, or request headers.
+export function sandboxAuthorizationFailure(env: NodeJS.ProcessEnv, authorization: string | null): string | null {
+  if (env.VERCEL_ENV !== "preview") return "not_preview";
+  if (env.PAYPAL_SANDBOX_ENABLED !== "true") return "opt_in_not_true";
   const key = env.PAYPAL_SANDBOX_TEST_KEY;
-  if (env.VERCEL_ENV !== "preview" || env.PAYPAL_SANDBOX_ENABLED !== "true" || !key || key.length < 32 || !authorization || !authorization.startsWith("Bearer ")) return false;
-  return timingSafeEqual(Buffer.from(hash(authorization.slice(7)), "hex"), Buffer.from(hash(key), "hex"));
+  if (!key) return "owner_key_missing";
+  if (key.length < 32) return "owner_key_too_short";
+  if (!authorization || !authorization.startsWith("Bearer ")) return "bearer_missing";
+  if (!timingSafeEqual(Buffer.from(hash(authorization.slice(7)), "hex"), Buffer.from(hash(key), "hex"))) return "owner_key_mismatch";
+  return null;
+}
+export function sandboxAuthorized(env: NodeJS.ProcessEnv, authorization: string | null): boolean {
+  return sandboxAuthorizationFailure(env, authorization) === null;
 }
 export function sandboxConfig(env: NodeJS.ProcessEnv): Config {
   const clientId = env.PAYPAL_SANDBOX_CLIENT_ID;
