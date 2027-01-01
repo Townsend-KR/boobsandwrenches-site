@@ -61,8 +61,10 @@ test("browser guest flow creates only one order and captures the matching order;
     addEventListener(event,fn){this.listeners[event]=fn;},
     appendChild(child){this.children.push(child); if(child.onload) child.onload();},
   });
-  for(const scenario of ["complete","cancel","capture-failure"]){
-    const elements=Object.fromEntries(["unlock","owner-key","notice","methods","result","retry","inspect","reset","unlock-button","amount","eligibility"].map(id=>[id,makeElement()]));
+  for(const scenario of ["complete","cancel","capture-failure","atlas-complete","atlas-cancel"]){
+    const atlas=scenario.startsWith("atlas-"), cancelled=scenario.endsWith("cancel");
+    const createAction=atlas?"qa-create":"sdk-create", captureAction=atlas?"qa-capture":"capture", inspectAction=atlas?"qa-inspect":"inspect";
+    const elements=Object.fromEntries(["unlock","owner-key","notice","methods","result","retry","inspect","reset","unlock-button","amount","eligibility","release-qa","run-id","ledger-mode"].map(id=>[id,makeElement()]));
     elements["owner-key"].value="owner-test-key";
     const orderId="TEST1234567890123", captureId="CAPTURE1234567890";
     const requests=[];
@@ -72,7 +74,7 @@ test("browser guest flow creates only one order and captures the matching order;
         return {start:async(_options,orderPromise)=>{
           const order=await orderPromise;
           assert.equal(order.orderId,orderId);
-          if(scenario==="cancel") return callbacks.onCancel();
+          if(cancelled) return callbacks.onCancel();
           await callbacks.onApprove({orderId});
           callbacks.onComplete();
         }};
@@ -82,7 +84,7 @@ test("browser guest flow creates only one order and captures the matching order;
       assert.equal(options.clientId,"test-client");
       assert(options.components.includes("paypal-guest-payments"));
       return sdk;
-    }},location:{reload(){}}};
+    }},location:{reload(){}},confirm:()=>true};
     const context={
       window:win,document:{
         getElementById:id=>elements[id],
@@ -94,14 +96,15 @@ test("browser guest flow creates only one order and captures the matching order;
         const body=JSON.parse(init.body);
         requests.push(body);
         const common={sandbox:true,amount:"110.00",currency:"USD"};
-        if(body.action==="sdk-config")return Response.json({...common,clientId:"test-client"});
-        if(body.action==="sdk-create")return Response.json({...common,orderId});
-        if(body.action==="capture"){
+        if(body.action==="sdk-config")return Response.json({...common,clientId:"test-client",...(atlas?{inventoryLedger:true}:{})});
+        if(body.action===createAction)return Response.json({...common,orderId,...(atlas?{reservationStatus:"order_created",reservedSkus:["FLX-004"]}:{})});
+        if(body.action===captureAction){
           assert.equal(body.orderId,orderId);
-          if(scenario==="capture-failure"&&requests.filter(x=>x.action==="capture").length===1)return new Response(null,{status:502});
-          return Response.json({...common,orderId,captureId,status:"COMPLETED"});
+          if(scenario==="capture-failure"&&requests.filter(x=>x.action===captureAction).length===1)return new Response(null,{status:502});
+          return Response.json({...common,orderId,captureId,status:"COMPLETED",...(atlas?{reservationStatus:"completed",reservedSkus:["FLX-004"]}:{})});
         }
-        if(body.action==="inspect")return Response.json({...common,orderId,status:"CREATED"});
+        if(body.action===inspectAction)return Response.json({...common,orderId,status:"CREATED"});
+        if(body.action==="qa-cancel"||body.action==="qa-reset")return Response.json({...common,orderId,status:cancelled?"CREATED":"COMPLETED",reservationStatus:cancelled?"cancelled":"qa_reset",reservedSkus:["FLX-004"]});
         throw Error("Unexpected request");
       },
     };
@@ -112,9 +115,9 @@ test("browser guest flow creates only one order and captures the matching order;
     const guest=elements.methods.children[0].children[0];
     await guest.listeners.click();
     await guest.listeners.click();
-    assert.equal(requests.filter(x=>x.action==="sdk-create").length,1);
-    if(scenario==="cancel"){
-      assert.equal(requests.filter(x=>x.action==="capture").length,0);
+    assert.equal(requests.filter(x=>x.action===createAction).length,1);
+    if(cancelled){
+      assert.equal(requests.filter(x=>x.action===captureAction).length,0);
       assert.match(elements.notice.textContent,/cancelled/);
       await elements.inspect.listeners.click();
       assert.match(elements.result.textContent,/CREATED/);
@@ -122,10 +125,17 @@ test("browser guest flow creates only one order and captures the matching order;
       if(scenario==="capture-failure") assert.match(elements.notice.textContent,/not verified/);
       elements.retry.listeners.click();
       await new Promise(resolve=>setImmediate(resolve));
-      assert.equal(requests.filter(x=>x.action==="capture").length,2);
+      assert.equal(requests.filter(x=>x.action===captureAction).length,2);
       assert.match(elements.result.textContent,/COMPLETED/);
       assert.match(elements.result.textContent,new RegExp(captureId));
       assert.match(elements.notice.textContent,/completed/);
+    }
+    if(atlas){
+      assert.match(elements["ledger-mode"].textContent,/Atlas QA reservations active/);
+      await elements["release-qa"].listeners.click();
+      assert.equal(requests.at(-1).action,cancelled?"qa-cancel":"qa-reset");
+      assert.match(elements.notice.textContent,/QA stock released/);
+      assert.equal(elements.retry.hidden,true);
     }
     assert.equal(new Set(requests.map(x=>x.runId)).size,1);
   }

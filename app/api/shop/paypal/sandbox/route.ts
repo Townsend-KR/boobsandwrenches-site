@@ -1,6 +1,8 @@
 import { jsonError, readShopJson } from "../../../../shop/request.ts";
 import { quoteSandbox, sandboxAuthorizationFailure, sandboxConfig, sandboxPayPal } from "../../../../shop/paypal-sandbox.ts";
 
+import { makeQaCheckout, qaQuote, QaConflict } from "../../../../shop/qa-ledger.ts";
+
 export const maxDuration = 60;
 
 export async function POST(req: Request) {
@@ -27,11 +29,35 @@ export async function POST(req: Request) {
       return jsonError("Sandbox configuration incomplete.", 502);
     }
   }
-  const quote = quoteSandbox(x.items, x.runId);
-  if (!quote || typeof x.action !== "string" || !["create","sdk-create","sdk-config","inspect","capture"].includes(x.action)) return jsonError("Invalid sandbox cart or action.", 400);
+  const qaEnabled = process.env.BNW_ATLAS_QA_ENABLED === "true";
+  const qaAction = typeof x.action === "string" && ["qa-create","qa-capture","qa-inspect","qa-cancel","qa-reset"].includes(x.action);
+  if (qaAction && !qaEnabled) return jsonError("QA ledger is disabled.",404);
+  const quote = qaAction ? qaQuote(x.items,x.runId) : quoteSandbox(x.items, x.runId);
+  if (!quote || typeof x.runId !== "string" || typeof x.action !== "string" ||
+      !["create","sdk-create","sdk-config","inspect","capture","qa-create","qa-capture","qa-inspect","qa-cancel","qa-reset"].includes(x.action))
+    return jsonError("Invalid sandbox cart or action.", 400);
+  if (qaEnabled && !qaAction && x.action !== "sdk-config") return jsonError("Use the Atlas QA checkout flow.",409);
   try {
     const config = sandboxConfig(process.env);
     // The SDK client ID is public application identification, not an OAuth token or secret.
+    // Import the driver only for an explicitly enabled, owner-authenticated QA request.
+    if (qaEnabled) {
+      let store;
+      try {
+        const { atlasQaStore } = await import("../../../../shop/atlas-qa-store.ts");
+        store = await atlasQaStore(process.env);
+      } catch {
+        console.warn("BNW_ATLAS_QA_UNAVAILABLE");
+        return jsonError("Atlas QA ledger unavailable. No payment API call made.",503);
+      }
+      if (x.action === "sdk-config") return Response.json({sandbox:true,clientId:config.clientId,currency:"USD",amount:quote.value,inventoryLedger:true},{headers:{"Cache-Control":"no-store"}});
+      const qa=makeQaCheckout(store,sandboxPayPal(config));
+      const result=x.action==="qa-create" ? await qa.create(x.items,x.runId,quote)
+        : x.action==="qa-capture" ? await qa.capture(x.runId,quote,x.orderId)
+        : x.action==="qa-inspect" ? await qa.inspect(x.runId,quote,x.orderId)
+        : await qa.release(x.runId,quote,x.orderId,x.action==="qa-reset");
+      return Response.json(result,{headers:{"Cache-Control":"no-store"}});
+    }
     if (x.action === "sdk-config") return Response.json({sandbox: true, clientId: config.clientId, currency: "USD", amount: quote.value}, {headers: {"Cache-Control":"no-store"}});
     const client = sandboxPayPal(config);
     const result = x.action === "create" ? await client.create(quote)
@@ -39,7 +65,8 @@ export async function POST(req: Request) {
       : x.action === "inspect" ? await client.inspect(x.orderId, quote)
       : await client.capture(x.orderId, quote);
     return Response.json(result, { headers: { "Cache-Control": "no-store" } });
-  } catch {
+  } catch (error) {
+    if (error instanceof QaConflict) return jsonError(error.message,409);
     // Do not log credentials, tokens, order bodies, or provider error payloads.
     console.error("BNW PayPal sandbox request failed");
     return jsonError("Sandbox request did not complete. Check configuration and PayPal sandbox approval; retry with the same run ID.", 502);

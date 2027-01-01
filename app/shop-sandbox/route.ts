@@ -14,21 +14,27 @@ const browserCode = String.raw`
   const form = byId("unlock"), keyInput = byId("owner-key"), notice = byId("notice");
   const controls = byId("methods"), statusBox = byId("result"), retry = byId("retry");
   const inspect = byId("inspect"), reset = byId("reset"), unlockButton = byId("unlock-button");
+  const release = byId("release-qa");
   const items = [{ productId: "FLX-004", variant: "standard" }];
   const runId = crypto.randomUUID();
   let key = "", amount = "", orderId = "", chosen = false, captureStarted = false;
   let captureInFlight = false, confirmed = false, attempted = false;
+  let ledgerEnabled = false, closed = false;
+  byId("run-id").textContent = runId;
   const message = (value, state = "info") => { notice.textContent = value; notice.dataset.state = state; };
   const result = data => {
     statusBox.hidden = false;
     statusBox.textContent = [
-      "Status: " + data.status,
+      "Status: " + (data.status || "ORDER_CREATED"),
       "Amount: $" + data.amount + " " + data.currency,
       "Order: " + data.orderId,
       ...(data.captureId ? ["Capture: " + data.captureId] : []),
+      ...(data.reservationStatus ? ["Atlas QA: " + data.reservationStatus, "Test SKUs: " + (data.reservedSkus || []).join(", ")] : []),
     ].join("\n");
   };
   async function send(action, id) {
+    const actionMap = {"sdk-create":"qa-create","capture":"qa-capture","inspect":"qa-inspect"};
+    if (ledgerEnabled && actionMap[action]) action = actionMap[action];
     const response = await fetch("/api/shop/paypal/sandbox", {
       method: "POST", credentials: "same-origin", cache: "no-store",
       headers: { "Content-Type": "application/json", Authorization: "Bearer " + key },
@@ -55,11 +61,13 @@ const browserCode = String.raw`
     controls.hidden = true;
     reset.hidden = false;
     inspect.hidden = !orderId || captureInFlight;
-    retry.hidden = !orderId || !captureStarted || captureInFlight;
+    retry.hidden = !orderId || !captureStarted || captureInFlight || closed;
+    release.hidden = !ledgerEnabled || !orderId || captureInFlight || closed || (captureStarted && !confirmed);
+    release.textContent = confirmed ? "Return SKU to QA test pool" : "Release cancelled QA reservation";
     message(text, state);
   }
   async function capture(id) {
-    if (!orderId || id !== orderId || captureInFlight) throw Error("No matching active order");
+    if (!orderId || id !== orderId || captureInFlight || closed) throw Error("No matching active order");
     captureStarted = true;
     captureInFlight = true;
     retry.hidden = true;
@@ -81,11 +89,12 @@ const browserCode = String.raw`
     }
   }
   async function createOrder() {
-    if (attempted) throw Error("This test already has an order");
+    if (attempted && orderId) throw Error("This test already has an order");
     attempted = true;
     const data = await send("sdk-create");
     if (typeof data.orderId !== "string" || !/^[A-Z0-9]{10,32}$/.test(data.orderId)) throw Error("Invalid order ID");
     orderId = data.orderId;
+    if (data.reservationStatus) result(data);
     inspect.hidden = false;
     return { orderId };
   }
@@ -128,7 +137,10 @@ const browserCode = String.raw`
         // Use a modal for this memory-only test; no redirect/session storage for the owner key.
         await session.start({ presentationMode: isCard ? "auto" : "modal" }, createOrder());
       } catch {
-        if (!confirmed && !captureInFlight) callbacks.onError();
+        if (!confirmed && !captureInFlight) {
+          if (!orderId) { chosen = false; controls.hidden = false; reset.hidden = true; message("Order creation not verified. Retry the same button and session.", "error"); }
+          else callbacks.onError();
+        }
       }
     });
   }
@@ -144,6 +156,8 @@ const browserCode = String.raw`
       const data = await send("sdk-config");
       if (typeof data.clientId !== "string" || !data.clientId) throw Error("Missing SDK client ID");
       amount = data.amount;
+      ledgerEnabled = data.inventoryLedger === true;
+      byId("ledger-mode").textContent = ledgerEnabled ? "Atlas QA reservations active — simulated stock only." : "Payment-only sandbox — Atlas reservations not enabled.";
       byId("amount").textContent = "$" + amount + " USD";
       form.hidden = true;
       await unlockSdk();
@@ -164,7 +178,7 @@ const browserCode = String.raw`
       key = "";
       if (!form.hidden) {
         unlockButton.disabled = false;
-        message(error.message === "Sandbox request failed (404)" ? "Preview authorization denied. Check the existing sandbox test key." : "Unable to authorize the sandbox endpoint.", "error");
+        message(error.message === "Sandbox request failed (404)" ? "Preview authorization denied. Check the existing sandbox test key." : error.message === "Sandbox request failed (503)" ? "Atlas QA ledger unavailable. No payment started." : "Unable to authorize the sandbox endpoint.", "error");
       } else finished("PayPal SDK or eligibility could not initialize. Reload and check browser or merchant settings.", "error");
     }
   });
@@ -174,7 +188,8 @@ const browserCode = String.raw`
     try {
       const data = await send("inspect", orderId);
       result(data);
-      if (data.status === "COMPLETED" && data.captureId) {
+      if (data.reservationStatus === "cancelled" || data.reservationStatus === "qa_reset") { closed = true; finished("QA reservation closed. Real inventory unchanged.", "success"); }
+      else if (data.status === "COMPLETED" && data.captureId) {
         confirmed = true;
         finished("Sandbox payment completed and verified.", "success");
       } else message("Authoritative PayPal order status: " + data.status, "info");
@@ -184,7 +199,20 @@ const browserCode = String.raw`
   retry.addEventListener("click", () => {
     if (captureStarted && orderId && !captureInFlight) void capture(orderId).catch(() => {});
   });
+  release.addEventListener("click", async () => {
+    if (!ledgerEnabled || closed || !orderId || captureInFlight || (captureStarted && !confirmed)) return;
+    if (!window.confirm(confirmed ? "Return only this simulated SKU to the QA test pool? This is not a refund." : "Release the QA reservation if PayPal confirms it is not captured?")) return;
+    release.disabled = true;
+    try {
+      const data = await send(confirmed ? "qa-reset" : "qa-cancel", orderId);
+      if (data.reservationStatus !== "qa_reset" && data.reservationStatus !== "cancelled") throw Error("Release not verified");
+      closed = true; result(data);
+      finished("QA stock released. No real inventory was changed.", "success");
+    } catch { message("QA stock still reserved. Inspect the existing order before releasing.", "error"); }
+    finally { release.disabled = false; }
+  });
   reset.addEventListener("click", () => {
+    if (ledgerEnabled && orderId && !closed) { message("Release or reconcile the current QA reservation before a new test.", "error"); return; }
     if (!captureInFlight && (!captureStarted || confirmed)) window.location.reload();
     else message("Resolve the existing capture before starting a fresh test.", "error");
   });
@@ -215,11 +243,13 @@ export async function GET() {
 <p><button id="unlock-button" type="submit">Unlock test checkout</button></p>
 </form>
 <p id="eligibility" class="muted"></p>
+<p id="ledger-mode" class="muted"></p>
+<p class="muted">Test run: <span id="run-id"></span></p>
 <div id="methods" hidden aria-label="Eligible PayPal payment methods"></div>
 </section>
 <p id="notice" role="status" aria-live="polite">Enter your sandbox test key to begin.</p>
 <pre id="result" hidden aria-live="polite"></pre>
-<div class="actions"><button id="inspect" hidden>Inspect order status</button><button id="retry" hidden>Retry same capture</button><button id="reset" hidden>Start a new test</button></div>
+<div class="actions"><button id="inspect" hidden>Inspect order status</button><button id="retry" hidden>Retry same capture</button><button id="release-qa" hidden>Release QA reservation</button><button id="reset" hidden>Start a new test</button></div>
 <noscript>JavaScript is required to run the sandbox test.</noscript>
 </main><script nonce="${nonce}">${browserCode}</script></body></html>`;
   return new Response(html, { headers: {

@@ -70,3 +70,19 @@ The earlier redirect-based sandbox test returned a completed USD 110.00 capture 
 Official SDK references: https://developer.paypal.com/sdk/js/set-up/ and https://developer.paypal.com/sdk/js/reference/ . All tests: `node --test tests/*.test.mjs`.
 
 Remaining work: build the durable reservation, settlement and refund/reconciliation service against the actual Atlas inventory schema, complete shipping/tax and webhook/authenticated offer review, then connect the retail cart to a verified production payment flow. Do not reuse the private test key gate for public customers.
+
+## Durable Atlas QA reservation and reconciliation (isolated, opt-in)
+
+The verified Atlas inventory schema has 25 physical SKUs, all currently `pricing.checkoutApproved=false`. The QA flow reads only unit identity, status, quantity and draft USD price from `bnw_commerce_sandbox.inventory`. It deliberately does NOT change inventory status, sale fields, pricing, QA flags, or Retool data. QA reservations use the separate `checkout_reservations_qa` collection, with unique MongoDB `_id` documents for a reservation, each physical SKU lock, each PayPal order claim, and each capture claim. No broad IP allowlist, new database, or custom index is needed. A MongoDB transaction creates all SKU locks and the reservation together; conflicts are retried or rejected before PayPal order creation. Closed records preserve audit history; there is no automatic TTL release of unresolved payments.
+
+The provider custom_id namespace is distinct for Atlas QA, so the prior payment-only endpoint cannot capture a QA order. A lost provider response leaves the stock held; a repeat of the same reservation/quote/order reconciles the authoritative PayPal response. Completed test SKUs remain locked until an explicit owner-only QA reset; unpaid cancellation is permitted only before capture begins and after checking the order state. Reset is **not a refund** or real inventory restock. Shipping and tax remain unimplemented. Production sale release must additionally enforce seller media/listing/checkout approval, stock state across other channels, actual fulfillment and refunds.
+
+### Codespaces verification (no new networking cost)
+- Use existing allowlisted Codespaces IP and the existing secret `MONGODB_URI`; never print or commit the URI.
+- `node scripts/check-atlas-qa.mjs` is read-only and verifies connectivity/collection existence.
+- If the owner explicitly approves provisioning the empty collection: `node scripts/check-atlas-qa.mjs --provision`.
+- `node scripts/check-atlas-qa.mjs --exercise` explicitly runs a real Atlas concurrent-transaction and reconciliation test with a simulated PayPal adapter; it preserves closed QA audit records, releases its own test stock, and compares the real inventory row before/after. No PayPal calls or actual sales. If interrupted, inspect the printed QA run IDs before retrying.
+- Test locally: `node --test tests/*.test.mjs`. The in-memory transaction test double is not a substitute for the real Atlas test.
+
+### Vercel integration
+The existing protected sandbox page remains in payment-only mode by default. Only enable `BNW_ATLAS_QA_ENABLED=true` in the feature branch's **Preview** environment, along with the sensitive server-only `MONGODB_URI`, once the Vercel-to-Atlas secure network route has been approved and provisioned. Do not allow 0.0.0.0/0; the Atlas project currently allows only Codespaces. Vercel's Static IPs add-on is an extra-cost option, not a prerequisite for a Codespaces QA test. The Atlas store pins the identified cluster and TLS, reuses a warm MongoClient with a bounded three-connection pool suitable for owner-only QA and checks that the pre-provisioned ledger exists. Monitor Atlas connection utilization and errors before increasing concurrency. Confirm guest checkout and Atlas QA reconciliation together after network configuration. The normal storefront checkout remains disabled.
