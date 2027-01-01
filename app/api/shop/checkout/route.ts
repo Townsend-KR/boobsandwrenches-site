@@ -1,5 +1,5 @@
-import {validateCart} from "../../../shop/catalog";
-import {readShopJson,jsonError} from "../../../shop/request";
+import {validateCart} from "../../../shop/catalog.ts";
+import {readShopJson,jsonError} from "../../../shop/request.ts";
 export async function POST(req:Request) {
   let input:unknown;
   try{input=await readShopJson(req);}catch{return jsonError("Invalid checkout request.",400);}

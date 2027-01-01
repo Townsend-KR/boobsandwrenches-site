@@ -56,3 +56,17 @@ Use the returned sandbox approvalUrl in a browser signed into a PayPal sandbox b
 Mock regression tests run with node --test tests/shop-preview.test.mjs tests/paypal-sandbox.test.mjs. A passing mocked test does not prove real sandbox connectivity, shipping, tax, guest card access, PCI compliance, fraud protection, or production inventory reservation. Those remain release blockers.
 
 PayPal reference: https://developer.paypal.com/api/rest/authentication and https://developer.paypal.com/api/orders/v2/.
+
+## PayPal v6 checkout QA page (private preview only)
+
+The earlier redirect-based sandbox test returned a completed USD 110.00 capture and a repeat capture returned the same capture ID. The private, unlinked /shop-sandbox route now provides a dedicated PayPal v6 test surface. It renders only on a configured, explicitly enabled preview; it returns 404 in production. Vercel deployment protection must remain enabled. It asks the owner for the existing sandbox test key in a password field and keeps the key only in memory for this page. The SDK is loaded from the sandbox host only after the server validates the key. No new env variables, keys, SDK npm dependency, or payment credentials in source are required.
+
+1. Visit /shop-sandbox on the most recent protected feature preview and unlock with PAYPAL_SANDBOX_TEST_KEY. Confirm a canonical USD 110.00 quote and the method eligibility readout.
+2. Select PayPal or Guest card if eligible. Use only a sandbox buyer account or generated test card. The card form is provided by PayPal, never by BNW. SDK order creation omits a preselected payment source, uses a distinct stable idempotency key, and validates the provider order reference and quote.
+3. The SDK approval callback captures through the guarded server endpoint. Success is only displayed after an authoritative COMPLETED capture. Inspect order status is read-only; Retry same capture reuses the same order and run. Test cancellation, a successful guest payment, repeated capture, and capture failure. Verify corresponding transactions in the sandbox merchant account.
+4. Start a new test reloads the page and requires the key again. For unknown capture results, inspect/retry the same order first. This is intentionally an owner-only, single-order-per-page test; it does not persist session state across refresh/navigation. The production customer checkout continues returning 503.
+5. Confirm SDK CSP compatibility and wallet/card eligibility in the real protected preview. Disable the sandbox opt-in after QA. No stock updates, shipping, tax, refunds, live checkout, or orders for fulfillment are implemented by this page.
+
+Official SDK references: https://developer.paypal.com/sdk/js/set-up/ and https://developer.paypal.com/sdk/js/reference/ . All tests: `node --test tests/*.test.mjs`.
+
+Remaining work: build the durable reservation, settlement and refund/reconciliation service against the actual Atlas inventory schema, complete shipping/tax and webhook/authenticated offer review, then connect the retail cart to a verified production payment flow. Do not reuse the private test key gate for public customers.

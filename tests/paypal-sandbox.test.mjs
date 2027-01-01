@@ -107,3 +107,55 @@ test("authorized check confirms local configuration without a provider request",
     for(const [k,v] of Object.entries(saved)) if(v===undefined) delete process.env[k]; else process.env[k]=v;
   }
 });
+
+test("SDK v6 order creation leaves funding selection to the SDK and uses a separate idempotency key", async()=>{
+  const m=mock();
+  const a=await m.client.createForSdk(quote);
+  assert.deepEqual(a,{sandbox:true,orderId:id,amount:"180.00",currency:"USD"});
+  const created=m.calls.find(c=>c.path==="/v2/checkout/orders");
+  const body=JSON.parse(created.body);
+  assert.equal(body.intent,"CAPTURE");
+  assert.equal(body.purchase_units[0].custom_id,quote.reference);
+  assert.equal(body.purchase_units[0].amount.value,"180.00");
+  assert.equal(body.payment_source,undefined);
+  await m.client.createForSdk(quote);
+  await m.client.create(quote);
+  const keys=m.calls.filter(c=>c.path==="/v2/checkout/orders").map(c=>c.headers["PayPal-Request-Id"]);
+  assert.equal(keys[0],keys[1]);
+  assert.notEqual(keys[0],keys[2]);
+  await assert.rejects(mock({amount:"1.00"}).client.createForSdk(quote));
+});
+
+test("status inspection verifies the cart reference and amount without capturing",async()=>{
+  const m=mock({state:"CREATED"});
+  assert.equal((await m.client.inspect(id,quote)).status,"CREATED");
+  assert(!m.calls.some(c=>c.path.endsWith("/capture")));
+  const completed=mock({state:"COMPLETED"});
+  assert.equal((await completed.client.inspect(id,quote)).captureId,captureId);
+  await assert.rejects(mock({amount:"1.00"}).client.inspect(id,quote));
+  await assert.rejects(mock({ref:"other-run"}).client.inspect(id,quote));
+});
+
+test("SDK config stays owner-gated, returns only browser-safe client ID and canonical amount",async()=>{
+  const saved=Object.fromEntries(Object.keys(baseEnv).map(k=>[k,process.env[k]]));
+  const oldFetch=globalThis.fetch;
+  const origin="https://example-preview.vercel.app";
+  const req=(authorization,body)=>new Request(origin+"/api/shop/paypal/sandbox",{
+    method:"POST",headers:{"Content-Type":"application/json",Origin:origin,Authorization:authorization},body:JSON.stringify(body)
+  });
+  const body={action:"sdk-config",runId,items};
+  try{
+    Object.assign(process.env,baseEnv);
+    globalThis.fetch=()=>{throw Error("Do not contact PayPal for SDK config");};
+    assert.equal((await POST(req("Bearer wrong",body))).status,404);
+    const r=await POST(req("Bearer "+baseEnv.PAYPAL_SANDBOX_TEST_KEY,body));
+    assert.equal(r.status,200);
+    assert.equal(r.headers.get("cache-control"),"no-store");
+    assert.deepEqual(await r.json(),{sandbox:true,clientId:"test-client",amount:"180.00",currency:"USD"});
+    assert.equal((await POST(req("Bearer "+baseEnv.PAYPAL_SANDBOX_TEST_KEY,{...body,action:["capture"]}))).status,400);
+    assert.equal((await POST(req("Bearer "+baseEnv.PAYPAL_SANDBOX_TEST_KEY,{...body,items:[]}))).status,400);
+  } finally {
+    globalThis.fetch=oldFetch;
+    for(const [k,v] of Object.entries(saved)) if(v===undefined) delete process.env[k]; else process.env[k]=v;
+  }
+});

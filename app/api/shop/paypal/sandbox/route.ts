@@ -28,10 +28,16 @@ export async function POST(req: Request) {
     }
   }
   const quote = quoteSandbox(x.items, x.runId);
-  if (!quote || (x.action !== "create" && x.action !== "capture")) return jsonError("Invalid sandbox cart or action.", 400);
+  if (!quote || typeof x.action !== "string" || !["create","sdk-create","sdk-config","inspect","capture"].includes(x.action)) return jsonError("Invalid sandbox cart or action.", 400);
   try {
-    const client = sandboxPayPal(sandboxConfig(process.env));
-    const result = x.action === "create" ? await client.create(quote) : await client.capture(x.orderId, quote);
+    const config = sandboxConfig(process.env);
+    // The SDK client ID is public application identification, not an OAuth token or secret.
+    if (x.action === "sdk-config") return Response.json({sandbox: true, clientId: config.clientId, currency: "USD", amount: quote.value}, {headers: {"Cache-Control":"no-store"}});
+    const client = sandboxPayPal(config);
+    const result = x.action === "create" ? await client.create(quote)
+      : x.action === "sdk-create" ? await client.createForSdk(quote)
+      : x.action === "inspect" ? await client.inspect(x.orderId, quote)
+      : await client.capture(x.orderId, quote);
     return Response.json(result, { headers: { "Cache-Control": "no-store" } });
   } catch {
     // Do not log credentials, tokens, order bodies, or provider error payloads.

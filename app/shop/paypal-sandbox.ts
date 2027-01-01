@@ -97,6 +97,27 @@ export function sandboxPayPal(config: Config, transport: typeof fetch = fetch) {
     });
   }
   return {
+    // SDK v6 binds the eligible payment source during its own approval flow.
+    // Do not preselect the PayPal wallet or require a redirect approval URL here.
+    async createForSdk(quote: Quote) {
+      const access = await token();
+      const result = await orders(access, "", "POST", {
+        intent: "CAPTURE",
+        purchase_units: [{ reference_id: "bnw-sandbox", custom_id: quote.reference, description: "BNW sandbox test only - no fulfillment", amount: { currency_code: "USD", value: quote.value } }],
+      }, hash("sdk-create:" + quote.reference).slice(0, 36));
+      if (typeof result.id !== "string" || !ORDER.test(result.id)) throw Error("Invalid sandbox order ID");
+      const order = await orders(access, "/" + result.id, "GET");
+      assertOrder(order, result.id, quote);
+      return { sandbox: true, orderId: result.id, amount: quote.value, currency: "USD" };
+    },
+    async inspect(id: unknown, quote: Quote) {
+      if (typeof id !== "string" || !ORDER.test(id)) throw Error("Invalid sandbox order ID");
+      const order = await orders(await token(), "/" + id, "GET");
+      assertOrder(order, id, quote);
+      if (order.status === "COMPLETED") return paid(order, id, quote);
+      if (typeof order.status !== "string") throw Error("Invalid sandbox order status");
+      return { sandbox: true, orderId: id, status: order.status, amount: quote.value, currency: "USD" };
+    },
     async create(quote: Quote) {
       const access = await token();
       const result = await orders(access, "", "POST", {
