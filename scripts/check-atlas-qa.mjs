@@ -12,22 +12,32 @@ if(args.some(a=>!["--provision","--exercise"].includes(a)) || args.length>1){
   console.error("Usage: node scripts/check-atlas-qa.mjs [--provision | --exercise]");process.exit(1);
 }
 let client;
+let stage="uri-validation";
 const runs=[];
 try{
-  client=new MongoClient(qaMongoUri(process.env),{maxPoolSize:3,minPoolSize:0,serverSelectionTimeoutMS:5000,connectTimeoutMS:5000,tls:true});
+  const uri=qaMongoUri(process.env);
+  stage="driver-initialization";
+  client=new MongoClient(uri,{maxPoolSize:3,minPoolSize:0,serverSelectionTimeoutMS:5000,connectTimeoutMS:5000,tls:true});
+  stage="connect-and-authenticate";
   await client.connect();
+  console.log("ATLAS_AUTHENTICATION_PASS");
   const db=client.db(QA_DATABASE);
+  stage="database-ping";
   await db.command({ping:1});
   const inventory=db.collection("inventory");
   const ledger=db.collection(QA_COLLECTION);
+  stage="inventory-count";
   const count=await inventory.countDocuments();
+  stage="ledger-discovery";
   let exists=await db.listCollections({name:QA_COLLECTION},{nameOnly:true}).hasNext();
   if(args[0]==="--provision"&&!exists){
+    stage="ledger-provision";
     await db.createCollection(QA_COLLECTION);exists=true;
     console.log("Created isolated QA ledger; no inventory writes.");
   }
   console.log(JSON.stringify({database:QA_DATABASE,inventoryCount:count,qaLedgerExists:exists,mode:args[0]??"read-only"}));
   if(args[0]==="--exercise"){
+    stage="exercise-preflight";
     if(!exists)throw Error("Provision the QA ledger first");
     const sku="FLX-004";
     const before=await inventory.findOne({_id:sku});
@@ -59,6 +69,7 @@ try{
     console.log("QA test run IDs:",runs.join(", "));
     let winner;
     try {
+      stage="concurrent-reservations";
       const outcomes=await Promise.allSettled(requests.map(r=>qa.create(items,r.run,r.quote)));
       assert.equal(outcomes.filter(x=>x.status==="fulfilled").length,1);
       const i=outcomes.findIndex(x=>x.status==="fulfilled");
@@ -68,16 +79,20 @@ try{
       assert.equal(orders.size,1);
       console.log("CONCURRENT_SINGLE_SKU_PASS");
       orders.get(winner.order).status="APPROVED";
+      stage="capture-and-replay";
       const paid=await qa.capture(winner.run,winner.quote,winner.order);
       const repeated=await qa.capture(winner.run,winner.quote,winner.order);
       assert.equal(paid.captureId,repeated.captureId);
       assert.equal(repeated.reservationStatus,"completed");
+      stage="durable-capture-verification";
       const durable=await ledger.findOne({_id:"reservation:"+winner.run});
       assert.equal(durable.captureId,paid.captureId);
       assert.equal(durable.state,"completed");
       console.log("ATLAS_RECONCILIATION_AND_REPLAY_PASS");
     }finally{
       // Reconcile and release only this test's simulated order; do not delete audit rows.
+      const priorStage=stage;
+      stage="exercise-cleanup";
       for(const req of requests){
         const row=await ledger.findOne({_id:"reservation:"+req.run});
         if(!row?.orderId||!orders.has(row.orderId))continue;
@@ -89,14 +104,22 @@ try{
           await qa.release(req.run,req.quote,row.orderId,false);
         }
       }
+      stage=priorStage;
     }
+    stage="unchanged-inventory-verification";
     assert.equal(await ledger.countDocuments({_id:"stock:"+sku,owner:{$in:runs.map(r=>"reservation:"+r)}}),0);
     assert.deepEqual(await inventory.findOne({_id:sku}),before);
     console.log("ATLAS_QA_PASS — real inventory unchanged; no PayPal network calls");
   }
 }catch(error){
-  // Avoid MongoDB exception text, URI, stack or customer data in output.
-  console.error("ATLAS_QA_NOT_VERIFIED:",error?.name??"Error");
+  // Only emit fixed stage names, numeric/known error codes, and a boolean classifier.
+  // Never print MongoDB exception text, URI, stack, configuration values or customer data.
+  const code=typeof error?.code==="number"?error.code:
+    error?.code==="ERR_INVALID_URL"?"ERR_INVALID_URL":null;
+  console.error("ATLAS_QA_NOT_VERIFIED:",JSON.stringify({
+    stage,error:error?.name??"Error",code,
+    badAuth:/bad auth|authentication failed/i.test(error?.message??"")
+  }));
   if(runs.length)console.error("Inspect test run IDs before rerunning:",runs.join(", "));
   process.exitCode=1;
 }finally{if(client)await client.close();}
