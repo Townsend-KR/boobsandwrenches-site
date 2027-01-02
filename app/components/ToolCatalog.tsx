@@ -69,7 +69,7 @@ export default function ToolCatalog({ page }: { page: SitePage }) {
     <main className="min-h-screen bg-[#050607] px-4 py-8 text-[#E5E7EB] sm:px-6 md:py-12">
       <div className="mx-auto max-w-7xl">
         <header className="mb-6 rounded-2xl border border-[#9C7730] bg-[#151012] p-6 md:p-10">
-          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[#E0C26B]">The Great Biscuit Bailout of 2026</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[#E0C26B]">The Great Biscuit Bailout of 2027</p>
           <h1 className="mt-3 text-4xl font-bold text-[#F9EBD0] md:text-6xl">Tools for sale</h1>
           <p className="mt-3 text-xl font-semibold">Buy a tool. Support a hound.</p>
           <p className="mt-4 max-w-3xl leading-7 text-[#D4D4D8]">Choose your exact configuration and add it to your cart. Local pickup or shipping where available.</p>
