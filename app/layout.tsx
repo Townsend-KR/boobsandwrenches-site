@@ -89,9 +89,9 @@ export default function RootLayout({
 
               <Link
                 href="/tools-for-sale"
-                className="text-[#A1A1AA] transition hover:text-[#E0C26B]"
+                className="rounded-md bg-[#991B1B] px-3 py-1 text-white transition hover:bg-[#B91C1C] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E0C26B]"
               >
-                Tools
+                Shop Tools
               </Link>
               <Link
                 href="/notes"
@@ -117,6 +117,29 @@ export default function RootLayout({
         </header>
 
         {children}
+
+        <footer className="border-t border-[#2A2F35] bg-[#0B0D10] px-5 py-9 text-center">
+          <div className="mx-auto max-w-6xl">
+            <Link
+              href="/"
+              className="inline-block font-[family-name:var(--font-cinzel)] text-xl font-bold tracking-wide text-[#C9A24A] transition hover:text-[#E0C26B] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#E0C26B] sm:text-2xl"
+            >
+              Boobs &amp; Wrenches
+            </Link>
+            <p className="mt-2 text-sm text-[#A1A1AA]">Art. Tools. Chaos.</p>
+            <div className="mx-auto mt-6 w-full max-w-sm border-t border-[#393125] pt-5">
+              <p className="text-sm font-medium leading-6 text-[#C9A24A]">
+                Designed, engineered &amp; operated by Radix Veri.
+              </p>
+              <p className="mt-1 text-xs leading-5 text-[#A1A1AA]">
+                Built with purpose. Secured by design.
+              </p>
+              <p className="mt-4 text-xs text-[#A1A1AA]">
+                &copy; 2027 Boobs &amp; Wrenches
+              </p>
+            </div>
+          </div>
+        </footer>
       </body>
     </html>
   );

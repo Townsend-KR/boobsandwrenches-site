@@ -68,7 +68,7 @@ export default function TheBenchPage() {
           </h1>
 
           <p className="mx-auto mt-6 max-w-3xl text-lg leading-8 text-[#A1A1AA]">
-            Shop stories, complex builds, technical projects, and a few lessons learned along the way."
+            Shop stories, complex builds, technical projects, and a few lessons learned along the way.
           </p>
         </header>
 

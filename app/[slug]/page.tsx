@@ -1,7 +1,7 @@
-import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getPageBySlug, sitePages } from "../projectData";
+import ToolCatalog from "../components/ToolCatalog";
 
 export function generateStaticParams() {
   return sitePages.map((page) => ({
@@ -19,6 +19,10 @@ export default async function SitePage({
 
   if (!page) {
     notFound();
+  }
+
+  if (slug === "tools-for-sale") {
+    return <ToolCatalog page={page} />;
   }
 
   return (
