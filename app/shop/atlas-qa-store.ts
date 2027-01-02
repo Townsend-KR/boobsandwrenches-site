@@ -1,6 +1,7 @@
 // A narrowly scoped Atlas adapter for the owner-only sandbox QA ledger.
 // Keep the database name and cluster pinned. Never log credentials or query data.
 import { MongoClient, type Collection, type ClientSession } from "mongodb";
+import { qaProxyOptions } from "./atlas-qa-proxy.ts";
 import { QA_COLLECTION, QA_DATABASE, type QaDocument, type QaStore, type QaTransaction } from "./qa-ledger.ts";
 
 const HOST = "bnw-commerce.ajeowbf.mongodb.net";
@@ -11,7 +12,7 @@ export function qaMongoUri(env: NodeJS.ProcessEnv) {
   if (!raw) throw Error("QA MongoDB URI not configured");
   const parsed = new URL(raw);
   if (parsed.protocol !== "mongodb+srv:" || parsed.hostname !== HOST || !parsed.username || !parsed.password ||
-      parsed.port || parsed.hash || [...parsed.searchParams].some(([key,value]) => ["tls","ssl"].includes(key.toLowerCase()) && value.toLowerCase() !== "true") ||
+      parsed.port || parsed.hash || [...parsed.searchParams].some(([key]) => /^proxy/i.test(key)) || [...parsed.searchParams].some(([key,value]) => ["tls","ssl"].includes(key.toLowerCase()) && value.toLowerCase() !== "true") ||
       [...parsed.searchParams].some(([key,value]) => /^(tlsAllowInvalidCertificates|tlsAllowInvalidHostnames|tlsInsecure)$/i.test(key) && value.toLowerCase() !== "false"))
     throw Error("QA connection must use the pinned TLS Atlas cluster");
   return raw;
@@ -19,6 +20,7 @@ export function qaMongoUri(env: NodeJS.ProcessEnv) {
 async function connection(env: NodeJS.ProcessEnv) {
   if (!active) {
     const client = new MongoClient(qaMongoUri(env), {
+      ...qaProxyOptions(env), // Required for Preview; never fall back to direct Atlas access.
       // This is owner-only QA on one free-tier replica set from serverless Vercel.
       // Reuse the warm client and keep each tiny function pool bounded.
       maxPoolSize: 3, minPoolSize: 0, maxIdleTimeMS: 30_000,
